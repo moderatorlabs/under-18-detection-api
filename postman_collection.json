@@ -1,0 +1,189 @@
+{
+  "info": {
+    "name": "Moderator Labs API",
+    "description": "Send one photo, get back whether anyone in it looks under 18, or under the age you set, with an apparent age and a box for every face. Camera photos and AI-generated images go through the same call.\n\n**Before the first call:** get a key on https://moderatorlabs.com/account (2,000 images a month are free, no card) and put it in the collection variable `MODERATOR_LABS_KEY`.\n\nAny status other than 200 means \"not checked\", never \"not underage\".\n\nDocs: https://moderatorlabs.com/docs",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{MODERATOR_LABS_KEY}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://api.moderatorlabs.com",
+      "type": "string"
+    },
+    {
+      "key": "MODERATOR_LABS_KEY",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Check one photo",
+      "request": {
+        "method": "POST",
+        "description": "Choose a photo in the `image` field of the body: JPEG, PNG, WebP, GIF, BMP or TIFF, up to 10 MB. The answer's `underage` is true when at least one face looks under `min_age`.",
+        "url": {
+          "raw": "{{baseUrl}}/v1/check?min_age=18",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "check"
+          ],
+          "query": [
+            {
+              "key": "min_age",
+              "value": "18",
+              "description": "The line: a face that looks younger is underage. From 13 to 25, half years such as 18.5 too. Without it the line is 18. Read from the URL only."
+            }
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "image",
+              "type": "file",
+              "src": [],
+              "description": "The photo. Any field name is accepted."
+            }
+          ]
+        }
+      },
+      "response": [
+        {
+          "name": "200: one adult, one face that looks 16",
+          "originalRequest": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/v1/check?min_age=18",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "min_age",
+                  "value": "18"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"id\": \"chk_1mswaDdbgtBkq3w1\",\n  \"underage\": true,\n  \"min_age\": 18,\n  \"faces\": [\n    { \"apparent_age\": 36, \"underage\": false, \"box\": [282, 126, 90, 111] },\n    { \"apparent_age\": 16, \"underage\": true, \"box\": [454, 116, 96, 112] }\n  ],\n  \"model\": \"2026-12-18.2\"\n}"
+        },
+        {
+          "name": "401: the key is missing or wrong",
+          "originalRequest": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/v1/check?min_age=18",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "min_age",
+                  "value": "18"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "status": "Unauthorized",
+          "code": 401,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"error\": {\n    \"code\": \"invalid_key\",\n    \"message\": \"This API key is wrong or was revoked.\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "Check one photo (raw bytes)",
+      "request": {
+        "method": "POST",
+        "description": "The same check with the photo's raw bytes as the request body, in place of a multipart form. Choose the file in the body.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/octet-stream"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/check?min_age=21",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "check"
+          ],
+          "query": [
+            {
+              "key": "min_age",
+              "value": "21",
+              "description": "Here the line is 21: anyone who looks under 21 is underage."
+            }
+          ]
+        },
+        "body": {
+          "mode": "file",
+          "file": {
+            "src": ""
+          }
+        }
+      },
+      "response": []
+    }
+  ]
+}

@@ -44,7 +44,8 @@ curl "https://api.moderatorlabs.com/v1/check?min_age=18" \
 | [`check_folder.py`](check_folder.py) | Checks every photo in a folder and writes one CSV line per photo | `requests` |
 | [`gate.py`](gate.py) | For image generators: checks a Pillow image before it is served | `requests`, `pillow` |
 | [`draw_boxes.py`](draw_boxes.py) | Draws the boxes and ages on a photo | `requests`, `pillow` |
-| [`openapi.yaml`](openapi.yaml) | The API as an OpenAPI 3.0 file, for Postman or a client generator | |
+| [`openapi.yaml`](openapi.yaml) | The API as an OpenAPI 3.0 file, for a client generator | |
+| [`postman_collection.json`](postman_collection.json) | The two ways to send a photo, as a Postman collection | |
 
 ```bash
 pip install requests pillow
