@@ -1,0 +1,208 @@
+openapi: 3.0.3
+info:
+  title: Moderator Labs API
+  version: "2026-12-18"
+  description: |
+    Send one photo, get back whether anyone in it looks under 18, or under the age you set,
+    with an apparent age and a box for every face. Camera photos and AI-generated images
+    go through the same call.
+
+    Docs: https://moderatorlabs.com/docs
+  termsOfService: https://moderatorlabs.com/terms
+  contact:
+    name: Moderator Labs
+    url: https://moderatorlabs.com
+    email: hello@moderatorlabs.com
+externalDocs:
+  description: API docs
+  url: https://moderatorlabs.com/docs
+servers:
+  - url: https://api.moderatorlabs.com
+security:
+  - key: []
+paths:
+  /v1/check:
+    post:
+      operationId: checkPhoto
+      summary: Check one photo
+      description: |
+        One photo per request, up to 10 MB and 40 megapixels: JPEG, PNG, WebP, GIF, BMP or TIFF.
+        Any status other than 200 means "not checked", never "not underage".
+      parameters:
+        - name: min_age
+          in: query
+          required: false
+          description: |
+            The line: a face that looks younger is underage. A whole number from 13 to 25;
+            half years such as 18.5 are accepted too. Without it the line is 18.
+            Read from the URL only, in lower case.
+          schema:
+            type: number
+            minimum: 13
+            maximum: 25
+            multipleOf: 0.5
+            default: 18
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  description: The photo. Any field name is accepted.
+                  type: string
+                  format: binary
+          application/octet-stream:
+            schema:
+              description: The raw bytes of the photo.
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The photo was checked. Counts one image.
+          headers:
+            x-response-time-ms:
+              description: Milliseconds from the moment the whole photo is received to the moment the answer is ready.
+              schema:
+                type: integer
+            server-timing:
+              description: "The time of each step: upload, key, scorer, gpu."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Answer"
+              example:
+                id: chk_1mswaDdbgtBkq3w1
+                underage: true
+                min_age: 18
+                faces:
+                  - apparent_age: 36
+                    underage: false
+                    box: [282, 126, 90, 111]
+                  - apparent_age: 16
+                    underage: true
+                    box: [454, 116, 96, 112]
+                model: "2026-12-18.2"
+        "400":
+          description: "Not checked: no_image, not_an_image, too_many_images, invalid_min_age or bad_request."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: "Not checked: missing_key or invalid_key."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "Not checked: https_required. Call https:// and replace the key."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: "Not checked: image_too_large. Shrink the photo below 10 MB and 40 megapixels."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: |
+            Not checked. rate_limited: over the plan's requests in 10 seconds (Free 10, Starter 50,
+            Growth 100, Scale and Volume 200); wait, then retry. free_allowance_used: the free plan's
+            2,000 images of the month are used.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: "Not checked: internal_error. Retry after 1, 2, then 4 seconds."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "Not checked: unavailable. Retry after 1, 2, then 4 seconds."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  securitySchemes:
+    key:
+      type: http
+      scheme: bearer
+      description: "A key from https://moderatorlabs.com/account. Free: 2,000 images a month, no card."
+  schemas:
+    Answer:
+      type: object
+      required: [id, underage, min_age, faces, model]
+      properties:
+        id:
+          type: string
+          description: A reference for this answer, new on every call, for your own logs.
+        underage:
+          type: boolean
+          description: true if at least one face is underage. false when the photo has no face.
+        min_age:
+          type: number
+          description: "The line this answer used: the one sent, or 18."
+        faces:
+          type: array
+          description: One entry per face found, left to right. Empty when the photo has no face.
+          items:
+            $ref: "#/components/schemas/Face"
+        model:
+          type: string
+          description: The date of the model and rule behind the answer. It changes when the same photo could get another answer.
+    Face:
+      type: object
+      required: [apparent_age, underage, box]
+      properties:
+        apparent_age:
+          type: integer
+          nullable: true
+          description: How old the face looks, in years. The same at every min_age. null for a face without an age.
+        underage:
+          type: boolean
+          description: true when apparent_age is below min_age. Also set for a face without an age.
+        box:
+          type: array
+          description: "The face in pixels of the photo sent: left, top, width, height."
+          minItems: 4
+          maxItems: 4
+          items:
+            type: integer
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - no_image
+                - not_an_image
+                - too_many_images
+                - invalid_min_age
+                - bad_request
+                - missing_key
+                - invalid_key
+                - https_required
+                - not_found
+                - method_not_allowed
+                - image_too_large
+                - rate_limited
+                - free_allowance_used
+                - internal_error
+                - unavailable
+            message:
+              type: string
